@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import sys
 import tempfile
 import unittest
@@ -13,6 +14,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import generate_manifest  # noqa: E402
 import publication_catalog  # noqa: E402
+import stream_adapter  # noqa: E402
 
 
 class ManifestBinaryModeTests(unittest.TestCase):
@@ -66,6 +68,22 @@ class ManifestBinaryModeTests(unittest.TestCase):
                 manifest_entry["sha256"],
                 "sha256:" + hashlib.sha256(catalog_bytes).hexdigest(),
             )
+
+
+class ReleaseManifestReadersTests(unittest.TestCase):
+    def test_readers_use_the_release_inventory(self) -> None:
+        self.assertEqual(generate_manifest.INVENTORY_FILES, stream_adapter.MANIFEST_INVENTORY_FILES)
+        self.assertEqual(generate_manifest.INVENTORY_FILES, publication_catalog.MANIFEST_INVENTORY_FILES)
+
+    def test_catalog_reads_every_file_type_in_the_release_manifest(self) -> None:
+        manifest = json.loads((ROOT / "release-artifacts/latest/record-manifest.json").read_text(encoding="utf-8"))
+        refused = []
+        for entry in manifest["entries"]:
+            try:
+                publication_catalog.normalized_bytes(entry["path"], b"")
+            except publication_catalog.CatalogError:
+                refused.append(entry["path"])
+        self.assertEqual([], refused)
 
 
 if __name__ == "__main__":
